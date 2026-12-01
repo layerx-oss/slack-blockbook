@@ -3,6 +3,7 @@
  */
 
 export const DEFAULT_PORT = 5176;
+export const DEFAULT_HOST = "127.0.0.1";
 export const DEFAULT_FILE_EXTENSION = ".blockkit.tsx";
 
 export const IGNORED_DIRECTORIES = [

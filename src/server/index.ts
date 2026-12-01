@@ -7,6 +7,7 @@ import { URL } from "node:url";
 
 import {
   DEFAULT_FILE_EXTENSION,
+  DEFAULT_HOST,
   DEFAULT_PORT,
   PROCESS_EXIT_DELAY,
 } from "../config";
@@ -39,6 +40,7 @@ export async function startBlockKitPreviewServer(
   config: BlockKitPreviewConfig,
 ): Promise<void> {
   const port = config.port ?? DEFAULT_PORT;
+  const host = config.host ?? DEFAULT_HOST;
   const fileExtension = config.fileExtension ?? DEFAULT_FILE_EXTENSION;
   const projectName = config.projectName ?? "Block Kit Preview";
   const baseDir = config.baseDir ?? process.cwd();
@@ -89,13 +91,13 @@ export async function startBlockKitPreviewServer(
     }
   });
 
-  server.listen(port, () => {
+  server.listen(port, host, () => {
     console.log(`
 ╔═══════════════════════════════════════════════════════╗
 ║  🚀 SlackBlockbook Server started!                    ║
 ╚═══════════════════════════════════════════════════════╝
 
-  📍 URL: http://localhost:${port}
+  📍 URL: http://${host}:${port}
 
   💡 Tips:
      - Open the URL in your browser
