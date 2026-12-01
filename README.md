@@ -2,6 +2,9 @@
 
 Storybook-like preview tool for Slack Block Kit development.
 
+> [!WARNING]
+> **This project is in maintenance mode.** No new features will be added. Only security fixes and critical bug fixes will be released.
+
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 [![npm version](https://badge.fury.io/js/@layerx%2Fslack-blockbook.svg)](https://www.npmjs.com/package/@layerx/slack-blockbook)
 
