@@ -98,7 +98,7 @@ interface BlockKitPreviewConfig {
 }
 ```
 
-The server only accepts requests whose `Host` header is `localhost`, an IP address, or the configured `host`, and rejects cross-origin requests, to protect against DNS rebinding and CSRF from other websites.
+The server only accepts requests whose `Host` header is `localhost`, an IP address, or the configured `host`, and rejects cross-origin requests, to protect against DNS rebinding and CSRF from other websites. Access through any other host name, such as a tunnel or reverse proxy, is rejected with `403 Forbidden`.
 
 ### `createStory(options)`
 
