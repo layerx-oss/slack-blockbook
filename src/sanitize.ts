@@ -30,6 +30,18 @@ export function escapeJsString(unsafe: string): string {
 }
 
 /**
+ * Serialize a value as JSON that is safe to embed inside an inline <script> element
+ */
+export function serializeForScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+/**
  * Validate and sanitize file path to prevent directory traversal attacks
  * Returns null if the path is invalid or attempts traversal
  */
