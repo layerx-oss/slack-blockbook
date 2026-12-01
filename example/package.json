@@ -8,7 +8,7 @@
     "build": "slack-blockbook build blockbook.ts"
   },
   "dependencies": {
-    "jsx-slack": "^6.0.0",
+    "jsx-slack": "^6.1.2",
     "slack-blockbook": "file:.."
   }
 }
