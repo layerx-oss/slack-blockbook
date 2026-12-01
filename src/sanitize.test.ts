@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   escapeHtml,
+  escapeInlineScript,
   escapeJsString,
   sanitizePath,
   serializeForScript,
@@ -130,5 +131,24 @@ describe("serializeForScript", () => {
 
     expect(serialized).not.toMatch(/[<>&\u2028\u2029]/);
     expect(JSON.parse(serialized)).toEqual(payload);
+  });
+});
+
+describe("escapeInlineScript", () => {
+  const source = [
+    'const a = "<!--<script>x</script>";',
+    "const b = `</SCRIPT >`;",
+    "const c = /<script>/i.test('<script>');",
+    "return [a, b, c];",
+  ].join("\n");
+
+  it("removes every sequence that can end or double-escape a script element", () => {
+    expect(escapeInlineScript(source)).not.toMatch(/<(\/?script|!--)/i);
+  });
+
+  it("keeps the JavaScript semantics of string, template and regex literals", () => {
+    const run = (js: string) => new Function(js)();
+
+    expect(run(escapeInlineScript(source))).toEqual(run(source));
   });
 });

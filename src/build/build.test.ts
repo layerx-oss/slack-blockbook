@@ -91,6 +91,35 @@ export const stories = [
     expect(html).toContain('content="MY_WORKSPACE"');
   });
 
+  it("ストーリーの値に </script> や <!-- が含まれても script 要素から抜け出さない", async () => {
+    const injected = "<!--</script><script>window.__pwned = true</script>";
+    const storyContent = `
+export const stories = [
+  {
+    name: ${JSON.stringify(`Escape/${injected}`)},
+    description: ${JSON.stringify(injected)},
+    component: (args) => ({
+      blocks: [{ type: "section", text: { type: "mrkdwn", text: args?.text } }]
+    }),
+    args: { text: ${JSON.stringify(injected)} },
+    argTypes: { text: { control: "text" } },
+  }
+];
+`;
+    writeFileSync(path.join(testDir, "test.blockkit.tsx"), storyContent);
+
+    await buildStaticBlockBook({
+      workspaceId: "TEST_WORKSPACE",
+      searchDir: testDir,
+      baseDir: testDir,
+      outputDir,
+    });
+
+    const html = readFileSync(path.join(outputDir, "index.html"), "utf-8");
+    expect(html).not.toContain("<script>window.__pwned");
+    expect(html.match(/<script\b/gi)?.length).toBe(html.match(/<\/script>/gi)?.length);
+  });
+
   it("ストーリーファイルがない場合も正常に動作する", async () => {
     await buildStaticBlockBook({
       workspaceId: "TEST_WORKSPACE",

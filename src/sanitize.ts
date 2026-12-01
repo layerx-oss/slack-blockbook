@@ -42,6 +42,15 @@ export function serializeForScript(value: unknown): string {
 }
 
 /**
+ * Escape JavaScript source so it can be embedded inside an inline <script> element.
+ * `<` is rewritten as `\x3C` in front of `</script`, `<script` and `<!--`, which is
+ * equivalent inside string, template and regular expression literals.
+ */
+export function escapeInlineScript(js: string): string {
+  return js.replace(/<(?=\/?script|!--)/gi, "\\x3C");
+}
+
+/**
  * Validate and sanitize file path to prevent directory traversal attacks
  * Returns null if the path is invalid or attempts traversal
  */
