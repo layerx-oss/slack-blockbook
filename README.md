@@ -84,6 +84,7 @@ Starts the preview server with hot reload support.
 ```typescript
 interface BlockKitPreviewConfig {
   port?: number;              // Default: 5176
+  host?: string;              // Default: "127.0.0.1"
   workspaceId: string;        // Slack workspace ID
   searchDir: string;          // Directory to search for .blockkit.tsx files
   fileExtension?: string;     // Default: ".blockkit.tsx"

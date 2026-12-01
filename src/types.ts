@@ -124,6 +124,12 @@ export interface BlockKitPreviewConfig {
   port?: number;
 
   /**
+   * Host to bind the server to
+   * @default "127.0.0.1"
+   */
+  host?: string;
+
+  /**
    * Slack workspace ID
    * @example "TBQ48385T"
    */

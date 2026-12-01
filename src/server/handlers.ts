@@ -3,10 +3,15 @@
  */
 
 import type { IncomingMessage, ServerResponse } from "node:http";
+import path from "node:path";
 
 import { generateHtmlPage } from "../templates/html-generator";
 import type { BlockKitPreviewConfig, Logger } from "../types";
-import { collectAllStories, renderStoryWithArgs } from "../utils";
+import {
+  collectAllStories,
+  findBlockKitFiles,
+  renderStoryWithArgs,
+} from "../utils";
 
 import type { SseManager } from "./sse-manager";
 
@@ -114,13 +119,25 @@ export async function handleRender(
         return;
       }
 
+      const absolutePath = path.resolve(ctx.baseDir, filePath);
+      const storyFiles = findBlockKitFiles(
+        ctx.config.searchDir,
+        ctx.fileExtension,
+      ).map((file) => path.resolve(file));
+
+      if (!storyFiles.includes(absolutePath)) {
+        logger.error(`❌ File is not a story file: ${filePath}`);
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "File is not a story file" }));
+        return;
+      }
+
       const result = await renderStoryWithArgs(
-        filePath,
+        absolutePath,
         storyName,
         args,
         ctx.config.workspaceId,
         logger,
-        ctx.baseDir,
       );
 
       logger.log(
