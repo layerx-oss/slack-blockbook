@@ -13,6 +13,7 @@ import {
   renderStoryWithArgs,
 } from "../utils";
 
+import { isAllowedHost, isJsonRequest, isSameOriginRequest } from "./request-guard";
 import type { SseManager } from "./sse-manager";
 
 const consoleLogger: Logger = {
@@ -23,11 +24,44 @@ const consoleLogger: Logger = {
 
 export interface HandlerContext {
   config: BlockKitPreviewConfig;
+  host: string;
   fileExtension: string;
   baseDir: string;
   projectName: string;
   sseManager: SseManager;
   logger?: Logger;
+}
+
+function respondJson(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify(body));
+}
+
+/**
+ * Route a request after rejecting DNS rebinding and cross-site requests
+ */
+export async function handleRequest(
+  req: IncomingMessage,
+  res: ServerResponse,
+  ctx: HandlerContext,
+): Promise<void> {
+  if (!isAllowedHost(req.headers.host, ctx.host) || !isSameOriginRequest(req)) {
+    res.writeHead(403, { "Content-Type": "text/plain" });
+    res.end("Forbidden");
+    return;
+  }
+
+  const url = new URL(req.url || "/", "http://localhost");
+
+  if (url.pathname === "/") {
+    await handleRoot(req, res, ctx);
+  } else if (url.pathname === "/events") {
+    handleEvents(req, res, ctx);
+  } else if (url.pathname === "/render" && req.method === "POST") {
+    await handleRender(req, res, ctx);
+  } else {
+    handleNotFound(req, res);
+  }
 }
 
 /**
@@ -96,6 +130,12 @@ export async function handleRender(
   ctx: HandlerContext,
 ): Promise<void> {
   const logger = ctx.logger ?? consoleLogger;
+
+  if (!isJsonRequest(req)) {
+    respondJson(res, 415, { error: "Content-Type must be application/json" });
+    req.resume();
+    return;
+  }
 
   let body = "";
   req.on("data", (chunk) => {

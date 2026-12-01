@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -8,15 +8,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { Logger } from "../types";
 
-import { handleRender, type HandlerContext } from "./handlers";
+import { handleRequest, type HandlerContext } from "./handlers";
 import { SseManager } from "./sse-manager";
 
 const silentLogger: Logger = { log: () => {}, warn: () => {}, error: () => {} };
 
-describe("handleRender", () => {
+describe("handleRequest", () => {
   let baseDir: string;
   let server: Server;
-  let endpoint: string;
+  let port: number;
 
   beforeAll(async () => {
     baseDir = mkdtempSync(path.join(tmpdir(), "blockbook-"));
@@ -33,6 +33,7 @@ describe("handleRender", () => {
 
     const ctx: HandlerContext = {
       config: { workspaceId: "T000", searchDir },
+      host: "127.0.0.1",
       fileExtension: ".blockkit.ts",
       baseDir,
       projectName: "test",
@@ -40,10 +41,9 @@ describe("handleRender", () => {
       logger: silentLogger,
     };
 
-    server = createServer((req, res) => handleRender(req, res, ctx));
+    server = createServer((req, res) => handleRequest(req, res, ctx));
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const { port } = server.address() as AddressInfo;
-    endpoint = `http://127.0.0.1:${port}/render`;
+    port = (server.address() as AddressInfo).port;
   });
 
   afterAll(() => {
@@ -51,11 +51,37 @@ describe("handleRender", () => {
     rmSync(baseDir, { recursive: true, force: true });
   });
 
-  const render = (filePath: string) =>
-    fetch(endpoint, {
-      method: "POST",
-      body: JSON.stringify({ filePath, storyName: "Hello", args: {} }),
+  const send = (
+    method: string,
+    pathname: string,
+    headers: Record<string, string> = {},
+    body?: string,
+  ) =>
+    new Promise<{ status: number; body: string }>((resolve, reject) => {
+      const req = request(
+        { host: "127.0.0.1", port, method, path: pathname, headers },
+        (res) => {
+          let data = "";
+          res.on("data", (chunk) => (data += chunk));
+          res.on("end", () => resolve({ status: res.statusCode ?? 0, body: data }));
+        },
+      );
+      req.on("error", reject);
+      req.end(body);
     });
+
+  const renderBody = (filePath: string) =>
+    JSON.stringify({ filePath, storyName: "Hello", args: {} });
+
+  const render = async (filePath: string) => {
+    const res = await send(
+      "POST",
+      "/render",
+      { "Content-Type": "application/json" },
+      renderBody(filePath),
+    );
+    return { status: res.status, json: () => JSON.parse(res.body) };
+  };
 
   it("renders a story file under searchDir", async () => {
     const res = await render("stories/hello.blockkit.ts");
@@ -74,5 +100,44 @@ describe("handleRender", () => {
     expect((await render("stories/../outside.blockkit.ts")).status).toBe(403);
     expect((await render(path.join(baseDir, "outside.blockkit.ts"))).status).toBe(403);
     expect((await render("/etc/passwd")).status).toBe(403);
+  });
+
+  it("rejects a Host header that is not a loopback or IP address (DNS rebinding)", async () => {
+    const res = await send("GET", "/", { Host: `evil.example:${port}` });
+
+    expect(res.status).toBe(403);
+  });
+
+  it("rejects a cross-origin request", async () => {
+    const res = await send(
+      "POST",
+      "/render",
+      { "Content-Type": "application/json", Origin: "https://evil.example" },
+      renderBody("stories/hello.blockkit.ts"),
+    );
+
+    expect(res.status).toBe(403);
+  });
+
+  it("accepts a same-origin request", async () => {
+    const res = await send(
+      "POST",
+      "/render",
+      { "Content-Type": "application/json", Origin: `http://127.0.0.1:${port}` },
+      renderBody("stories/hello.blockkit.ts"),
+    );
+
+    expect(res.status).toBe(200);
+  });
+
+  it("rejects /render without a JSON content type (CSRF via simple request)", async () => {
+    const res = await send(
+      "POST",
+      "/render",
+      { "Content-Type": "text/plain" },
+      renderBody("stories/hello.blockkit.ts"),
+    );
+
+    expect(res.status).toBe(415);
   });
 });

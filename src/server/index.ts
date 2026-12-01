@@ -3,7 +3,6 @@
  */
 
 import { createServer } from "node:http";
-import { URL } from "node:url";
 
 import {
   DEFAULT_FILE_EXTENSION,
@@ -13,13 +12,7 @@ import {
 } from "../config";
 import type { BlockKitPreviewConfig } from "../types";
 
-import {
-  handleEvents,
-  handleNotFound,
-  handleRender,
-  handleRoot,
-  type HandlerContext,
-} from "./handlers";
+import { handleRequest, type HandlerContext } from "./handlers";
 import { SseManager } from "./sse-manager";
 import { createFileWatcher } from "./watcher";
 
@@ -29,6 +22,7 @@ export {
   handleEvents,
   handleNotFound,
   handleRender,
+  handleRequest,
   handleRoot,
   type HandlerContext,
 } from "./handlers";
@@ -49,6 +43,7 @@ export async function startBlockKitPreviewServer(
 
   const ctx: HandlerContext = {
     config,
+    host,
     fileExtension,
     baseDir,
     projectName,
@@ -77,19 +72,7 @@ export async function startBlockKitPreviewServer(
     },
   });
 
-  const server = createServer(async (req, res) => {
-    const url = new URL(req.url || "/", `http://${req.headers.host}`);
-
-    if (url.pathname === "/") {
-      await handleRoot(req, res, ctx);
-    } else if (url.pathname === "/events") {
-      handleEvents(req, res, ctx);
-    } else if (url.pathname === "/render" && req.method === "POST") {
-      await handleRender(req, res, ctx);
-    } else {
-      handleNotFound(req, res);
-    }
-  });
+  const server = createServer((req, res) => handleRequest(req, res, ctx));
 
   server.listen(port, host, () => {
     console.log(`
