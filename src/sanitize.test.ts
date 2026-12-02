@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { escapeHtml, escapeJsString, sanitizePath } from "./sanitize";
+import {
+  escapeHtml,
+  escapeInlineScript,
+  escapeJsString,
+  sanitizePath,
+  serializeForScript,
+} from "./sanitize";
 
 describe("escapeHtml", () => {
   it("escapes ampersand", () => {
@@ -105,5 +111,44 @@ describe("sanitizePath", () => {
   it("returns null for absolute path outside base", () => {
     const result = sanitizePath("/home/user/project", "/etc/passwd");
     expect(result).toBeNull();
+  });
+});
+
+describe("serializeForScript", () => {
+  it("prevents closing the surrounding script element", () => {
+    const payload = { text: "</script><script>alert(1)</script>" };
+
+    const serialized = serializeForScript(payload);
+
+    expect(serialized).not.toMatch(/<\/script/i);
+    expect(JSON.parse(serialized)).toEqual(payload);
+  });
+
+  it("escapes HTML comment openers and line separators", () => {
+    const payload = ["<!--", "a\u2028b\u2029c", "&amp;"];
+
+    const serialized = serializeForScript(payload);
+
+    expect(serialized).not.toMatch(/[<>&\u2028\u2029]/);
+    expect(JSON.parse(serialized)).toEqual(payload);
+  });
+});
+
+describe("escapeInlineScript", () => {
+  const source = [
+    'const a = "<!--<script>x</script>";',
+    "const b = `</SCRIPT >`;",
+    "const c = /<script>/i.test('<script>');",
+    "return [a, b, c];",
+  ].join("\n");
+
+  it("removes every sequence that can end or double-escape a script element", () => {
+    expect(escapeInlineScript(source)).not.toMatch(/<(\/?script|!--)/i);
+  });
+
+  it("keeps the JavaScript semantics of string, template and regex literals", () => {
+    const run = (js: string) => new Function(js)();
+
+    expect(run(escapeInlineScript(source))).toEqual(run(source));
   });
 });

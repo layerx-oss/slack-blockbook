@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { escapeHtml } from "../sanitize";
+import { escapeHtml, escapeInlineScript } from "../sanitize";
 import {
   buildStoryTree,
   renderTreeNode,
@@ -158,7 +158,7 @@ ${styles}
 
   <!-- Bundled story components -->
   <script>
-${bundleJs.replace(/<\/script>/gi, "<\\/script>")}
+${escapeInlineScript(bundleJs)}
   </script>
 
   <!-- Static client runtime -->

@@ -30,6 +30,27 @@ export function escapeJsString(unsafe: string): string {
 }
 
 /**
+ * Serialize a value as JSON that is safe to embed inside an inline <script> element
+ */
+export function serializeForScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+/**
+ * Escape JavaScript source so it can be embedded inside an inline <script> element.
+ * `<` is rewritten as `\x3C` in front of `</script`, `<script` and `<!--`, which is
+ * equivalent inside string, template and regular expression literals.
+ */
+export function escapeInlineScript(js: string): string {
+  return js.replace(/<(?=\/?script|!--)/gi, "\\x3C");
+}
+
+/**
  * Validate and sanitize file path to prevent directory traversal attacks
  * Returns null if the path is invalid or attempts traversal
  */

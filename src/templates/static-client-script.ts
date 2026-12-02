@@ -2,6 +2,7 @@ import {
   INITIAL_SELECTION_DELAY,
   UI_CONFIG,
 } from "../config";
+import { serializeForScript } from "../sanitize";
 
 interface StoryData {
   id: string;
@@ -20,7 +21,7 @@ export function generateStaticClientScript(storyData: StoryData[]): string {
   const { minWidth, maxWidth } = UI_CONFIG.sidebar;
   return `
     // Story data (initial render)
-    const STORY_DATA = ${JSON.stringify(storyData)};
+    const STORY_DATA = ${serializeForScript(storyData)};
 
     // Current args (persisted per story)
     const currentArgs = {};
